@@ -672,6 +672,18 @@ WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine, int showC
 						{
 							D3DGoExclusiveFullscreen(&d3dResource);
 						}
+
+						if (controller->dPadUp.endedDown)
+						{
+							DirectX::XMStoreFloat3(
+								&lights.spotLights[0].transform.position,
+								DirectX::XMVectorSet(camera.position.x, camera.position.y, camera.position.z, 1.f)
+							);
+							DirectX::XMStoreFloat4(
+								&lights.spotLights[0].data.direction, 
+								DirectX::XMVectorSet(camera.front.x, camera.front.y, camera.front.z, 0.f)
+							);
+						}
 					}
 				}
 
