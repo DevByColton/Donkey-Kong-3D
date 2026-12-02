@@ -548,6 +548,12 @@ WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine, int showC
 
 			Sprite sprite = CreateSprite(d3dResource.device, &shaders);
 			ScaleUniform(&sprite.transform, 0.5f);
+			float padding = 20.f;
+			sprite.transform.position = DirectX::XMFLOAT3(
+			    (d3dResource.backBufferDescription.Width / 2.f - (sprite.transform.scale.x * sprite.texture.width) / 2.f) - padding,
+			    (d3dResource.backBufferDescription.Height / 2.f - (sprite.transform.scale.y * sprite.texture.height) / 2.f) - padding,
+			    0.f
+			);
 
 			Lights lights = InitializeLights(d3dResource.device);
 			
@@ -729,6 +735,11 @@ WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine, int showC
 				//
 				// NOTE: Update and render
 				//
+
+				// 
+				// NOTE: Culled back
+				//
+				D3DSetCullBack(&d3dResource);
 				D3DClearRenderTarget(&d3dResource, backBufferColor);
 
 				UpdateRenderLights(&lights, &camera, &d3dResource, &gameState);
@@ -747,12 +758,10 @@ WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine, int showC
 					UpdateRenderMesh(torus, &camera, &d3dResource);
 				}
 
-				float padding = 20.f;
-				sprite.transform.position = DirectX::XMFLOAT3(
-				    (d3dResource.backBufferDescription.Width / 2.f - (sprite.transform.scale.x * sprite.texture.width) / 2.f) - padding,
-				    (d3dResource.backBufferDescription.Height / 2.f - (sprite.transform.scale.y * sprite.texture.height) / 2.f) - padding,
-				    0.f
-				);
+				//
+				// NOTE: Unculled
+				//
+				D3DSetCullNone(&d3dResource);
 				UpdateRenderSprite(&sprite, &d3dResource);
 
 				//

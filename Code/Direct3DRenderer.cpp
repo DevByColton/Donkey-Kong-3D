@@ -1,3 +1,55 @@
+internal_link void
+D3DSetCullBack(D3DResource* d3dResource)
+{
+	D3D11_RASTERIZER_DESC rasterizerDescription = {};
+	d3dResource->rasterizerState->GetDesc(&rasterizerDescription);
+
+	rasterizerDescription.CullMode = D3D11_CULL_BACK;
+
+	d3dResource->device->CreateRasterizerState(&rasterizerDescription, &d3dResource->rasterizerState);
+	d3dResource->context->RSSetState(d3dResource->rasterizerState);
+}
+
+internal_link void
+D3DSetCullNone(D3DResource* d3dResource)
+{
+	D3D11_RASTERIZER_DESC rasterizerDescription = {};
+	d3dResource->rasterizerState->GetDesc(&rasterizerDescription);
+
+	rasterizerDescription.CullMode = D3D11_CULL_NONE;
+	
+	d3dResource->device->CreateRasterizerState(&rasterizerDescription, &d3dResource->rasterizerState);
+	d3dResource->context->RSSetState(d3dResource->rasterizerState);
+}
+
+internal_link void
+D3DSetRasterizerWireframeMode(D3DResource* d3dResource)
+{
+	D3D11_RASTERIZER_DESC rasterizerDescription = {};
+	d3dResource->rasterizerState->GetDesc(&rasterizerDescription);
+
+	if (rasterizerDescription.FillMode != D3D11_FILL_WIREFRAME)
+	{
+		rasterizerDescription.FillMode = D3D11_FILL_WIREFRAME;
+		d3dResource->device->CreateRasterizerState(&rasterizerDescription, &d3dResource->rasterizerState);
+		d3dResource->context->RSSetState(d3dResource->rasterizerState);
+	}
+}
+
+internal_link void
+D3DSetRasterizerSolidMode(D3DResource* d3dResource)
+{
+	D3D11_RASTERIZER_DESC rasterizerDescription = {};
+	d3dResource->rasterizerState->GetDesc(&rasterizerDescription);
+
+	if (rasterizerDescription.FillMode != D3D11_FILL_SOLID)
+	{
+		rasterizerDescription.FillMode = D3D11_FILL_SOLID;
+		d3dResource->device->CreateRasterizerState(&rasterizerDescription, &d3dResource->rasterizerState);
+		d3dResource->context->RSSetState(d3dResource->rasterizerState);
+	}
+}
+
 internal_link HRESULT
 D3DConfigureBackBuffer(D3DResource* d3dResource)
 {
@@ -36,6 +88,28 @@ D3DConfigureBackBuffer(D3DResource* d3dResource)
 	ASSERT_OK(result, "Cannot create the depth stencil view");
 
 	//
+	// NOTE: Depth stencil state
+	//
+	D3D11_DEPTH_STENCIL_DESC depthStencilDescription;
+	ZeroMemory(&depthStencilDescription, sizeof(D3D11_DEPTH_STENCIL_DESC));
+	depthStencilDescription.DepthEnable = true;
+	depthStencilDescription.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ALL;
+	depthStencilDescription.DepthFunc = D3D11_COMPARISON_LESS;
+	depthStencilDescription.StencilEnable = false;
+	depthStencilDescription.StencilReadMask = D3D11_DEFAULT_STENCIL_READ_MASK;
+	depthStencilDescription.StencilWriteMask = D3D11_DEFAULT_STENCIL_WRITE_MASK;
+	depthStencilDescription.FrontFace.StencilFunc = D3D11_COMPARISON_ALWAYS;
+	depthStencilDescription.BackFace.StencilFunc = D3D11_COMPARISON_ALWAYS;
+	depthStencilDescription.FrontFace.StencilDepthFailOp = D3D11_STENCIL_OP_KEEP;
+	depthStencilDescription.BackFace.StencilDepthFailOp = D3D11_STENCIL_OP_KEEP;
+	depthStencilDescription.FrontFace.StencilPassOp = D3D11_STENCIL_OP_KEEP;
+	depthStencilDescription.BackFace.StencilPassOp = D3D11_STENCIL_OP_KEEP;
+	depthStencilDescription.FrontFace.StencilFailOp = D3D11_STENCIL_OP_KEEP;
+	depthStencilDescription.BackFace.StencilFailOp = D3D11_STENCIL_OP_KEEP;
+	result = d3dResource->device->CreateDepthStencilState(&depthStencilDescription, &d3dResource->depthStencilState);
+	ASSERT_OK(result, "Cannot create the depth stencil state");
+
+	//
 	// NOTE: Create the viewport
 	//
 	ZeroMemory(&d3dResource->viewport, sizeof(D3D11_VIEWPORT));
@@ -50,34 +124,6 @@ D3DConfigureBackBuffer(D3DResource* d3dResource)
 	d3dResource->context->RSSetViewports(1, &d3dResource->viewport);
 
 	return result;
-}
-
-inline void
-D3DSetRasterizerWireframeMode(D3DResource* d3dResource)
-{
-	D3D11_RASTERIZER_DESC currentRasterizerDescription = {};
-	d3dResource->rasterizerState->GetDesc(&currentRasterizerDescription);
-
-	if (currentRasterizerDescription.FillMode != D3D11_FILL_WIREFRAME)
-	{
-		D3D11_RASTERIZER_DESC rasterizerDescription(D3D11_FILL_WIREFRAME, D3D11_CULL_NONE);
-		d3dResource->device->CreateRasterizerState(&rasterizerDescription, &d3dResource->rasterizerState);
-		d3dResource->context->RSSetState(d3dResource->rasterizerState);
-	}
-}
-
-inline void
-D3DSetRasterizerSolidMode(D3DResource* d3dResource)
-{
-	D3D11_RASTERIZER_DESC currentRasterizerDescription = {};
-	d3dResource->rasterizerState->GetDesc(&currentRasterizerDescription);
-
-	if (currentRasterizerDescription.FillMode != D3D11_FILL_SOLID)
-	{
-		D3D11_RASTERIZER_DESC rasterizerDescription(D3D11_FILL_SOLID, D3D11_CULL_NONE);
-		d3dResource->device->CreateRasterizerState(&rasterizerDescription, &d3dResource->rasterizerState);
-		d3dResource->context->RSSetState(d3dResource->rasterizerState);
-	}
 }
 
 internal_link HRESULT
@@ -113,7 +159,18 @@ D3DInitialize(D3DResource* d3dResource)
     );
     ASSERT_OK(result, "Cannot create the D3 device");
 
-    D3D11_RASTERIZER_DESC rasterizerDescription(D3D11_FILL_SOLID, D3D11_CULL_NONE);
+    D3D11_RASTERIZER_DESC rasterizerDescription;
+    ZeroMemory(&rasterizerDescription, sizeof(D3D11_RASTERIZER_DESC));
+    rasterizerDescription.FillMode = D3D11_FILL_SOLID;
+    rasterizerDescription.CullMode = D3D11_CULL_BACK;
+    rasterizerDescription.FrontCounterClockwise = true;
+    rasterizerDescription.DepthBias = 0;
+    rasterizerDescription.SlopeScaledDepthBias = 0.f;
+    rasterizerDescription.DepthBiasClamp = 0.f;
+    rasterizerDescription.DepthClipEnable = false;
+    rasterizerDescription.ScissorEnable = false;
+    rasterizerDescription.MultisampleEnable = false;
+    rasterizerDescription.AntialiasedLineEnable = false;
     d3dResource->device->CreateRasterizerState(&rasterizerDescription, &d3dResource->rasterizerState);
     d3dResource->context->RSSetState(d3dResource->rasterizerState);
 
@@ -243,6 +300,7 @@ D3DClearRenderTarget(D3DResource* d3dResource, Vector4 color)
 	context->ClearRenderTargetView(renderTarget, color.e);
 	context->ClearDepthStencilView(depthStencilView, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.f, 0);
 	context->OMSetRenderTargets(1, &renderTarget, depthStencilView);
+	context->OMSetDepthStencilState(d3dResource->depthStencilState, 0);
 }
 
 internal_link void

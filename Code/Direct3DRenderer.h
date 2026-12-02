@@ -42,6 +42,7 @@ struct D3DResource
     ID3D11Texture2D* depthStencil = {0};
     ID3D11DepthStencilView* depthStencilView = {0};
 
+    ID3D11DepthStencilState* depthStencilState = {0};
     ID3D11RasterizerState* rasterizerState = {0};
 };
 

@@ -175,5 +175,5 @@ float4 main(PixelShaderInput input) : SV_TARGET
     finalResult.specular = (directionalLightResult.specular + pointLightsResult.specular + spotLightResult.specular);
 
     float3 result = input.color.xyz * (finalResult.ambient + finalResult.diffuse) + finalResult.specular;
-    return float4(result, 1.f);     
+    return float4(result, 1.f); 
 }
