@@ -26,6 +26,7 @@ struct PointLight
 	PointLightData data = {};
 	RenderData renderData = {};
 	Transform transform = {};
+	ModelViewProjectionData mvpData = {};
 };
 
 struct SpotLightData
@@ -45,6 +46,7 @@ struct SpotLight
 	SpotLightData data = {};
 	RenderData renderData = {};
 	Transform transform = {};
+	ModelViewProjectionData mvpData = {};
 };
 
 struct LightData
@@ -238,9 +240,10 @@ UpdateRenderLights(Lights* lights, Camera* camera, D3DResource* d3dResource, Gam
 			pointLight->transform.position.y = 1.2f + (5.f*(0.5f * DirectX::XMScalarSin(DirectX::XMConvertToRadians(50.f*gameState->totalTime)) + 0.5f));
 
 			lights->shaderData.pointLights[pointLightIndex].flags = DirectX::XMUINT4{1u, 0u, 0u, 0u};
-			ApplyScaleRotationTranslation(&pointLight->transform, &pointLight->renderData.modelViewProjectionData);
-			ApplyView(&pointLight->renderData.modelViewProjectionData, camera);
-			PerspectiveProjection(&pointLight->renderData.modelViewProjectionData, d3dResource->backBufferDescription.Width, d3dResource->backBufferDescription.Height);
+			DirectX::FXMMATRIX model = CacluateModel(&pointLight->transform);
+			DirectX::XMMATRIX modelView = DirectX::XMMatrixMultiply(camera->view, model);
+			DirectX::XMMATRIX mvp = DirectX::XMMatrixMultiply(camera->perspectiveProjection, modelView);
+			DirectX::XMStoreFloat4x4(&pointLight->mvpData.mvp, mvp);
 
 			DirectX::XMStoreFloat4(
 				&lights->shaderData.pointLights[pointLightIndex].position, 
@@ -250,7 +253,7 @@ UpdateRenderLights(Lights* lights, Camera* camera, D3DResource* d3dResource, Gam
 			DirectX::XMStoreFloat4(&lights->shaderData.pointLights[pointLightIndex].color, DirectX::XMLoadFloat4(&pointLight->data.color));
 			DirectX::XMStoreFloat4(&lights->shaderData.pointLights[pointLightIndex].attenuation, DirectX::XMLoadFloat4(&pointLight->data.attenuation));
 
-			D3DRender(d3dResource->context, &pointLight->renderData);
+			D3DRender(d3dResource->context, &pointLight->renderData, &pointLight->mvpData);
 		}
 		else
 		{
@@ -267,9 +270,10 @@ UpdateRenderLights(Lights* lights, Camera* camera, D3DResource* d3dResource, Gam
 
 		if (spotLight->active)
 		{
-			ApplyScaleRotationTranslation(&spotLight->transform, &spotLight->renderData.modelViewProjectionData);
-			ApplyView(&spotLight->renderData.modelViewProjectionData, camera);
-			PerspectiveProjection(&spotLight->renderData.modelViewProjectionData, d3dResource->backBufferDescription.Width, d3dResource->backBufferDescription.Height);
+			DirectX::FXMMATRIX model = CacluateModel(&spotLight->transform);
+			DirectX::XMMATRIX modelView = DirectX::XMMatrixMultiply(camera->view, model);
+			DirectX::XMMATRIX mvp = DirectX::XMMatrixMultiply(camera->perspectiveProjection, modelView);
+			DirectX::XMStoreFloat4x4(&spotLight->mvpData.mvp, mvp);
 
 			lights->shaderData.spotLights[spotLightIndex].flags = DirectX::XMUINT4{1u, 0u, 0u, 0u};
 			DirectX::XMStoreFloat4(
@@ -282,7 +286,7 @@ UpdateRenderLights(Lights* lights, Camera* camera, D3DResource* d3dResource, Gam
 			DirectX::XMStoreFloat4(&lights->shaderData.spotLights[spotLightIndex].cutoff, DirectX::XMLoadFloat4(&spotLight->data.cutoff));
 			DirectX::XMStoreFloat4(&lights->shaderData.spotLights[spotLightIndex].attenuation, DirectX::XMLoadFloat4(&spotLight->data.attenuation));
 
-			D3DRender(d3dResource->context, &spotLight->renderData);
+			D3DRender(d3dResource->context, &spotLight->renderData, &spotLight->mvpData);
 		}
 		else
 		{

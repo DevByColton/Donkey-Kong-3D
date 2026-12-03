@@ -9,12 +9,16 @@ struct Camera
     DirectX::XMFLOAT3 position = {};
     DirectX::XMFLOAT3 front = {};
     DirectX::XMFLOAT3 up = {};
+    
+    DirectX::XMMATRIX view = {};
+    DirectX::XMMATRIX orthographicProjection = {};
+    DirectX::XMMATRIX perspectiveProjection = {};
 };
 
-internal_link void
-ApplyScaleRotationTranslation(Transform* transform, ModelViewProjectionData* modelViewProjectionData)
+internal_link DirectX::XMMATRIX
+CacluateModel(Transform* transform)
 {
-    DirectX::XMMATRIX model = DirectX::XMMatrixIdentity();
+    DirectX::XMMATRIX result = DirectX::XMMatrixIdentity();
 
     //
     // NOTE: Scale
@@ -25,7 +29,7 @@ ApplyScaleRotationTranslation(Transform* transform, ModelViewProjectionData* mod
         transform->scale.z, 
         1.f)
     );
-    model = DirectX::XMMatrixMultiply(model, scale);
+    result = DirectX::XMMatrixMultiply(result, scale);
 
     //
     // NOTE: Rotate
@@ -39,7 +43,7 @@ ApplyScaleRotationTranslation(Transform* transform, ModelViewProjectionData* mod
         -DirectX::XMConvertToRadians(transform->rotation.y),
         -DirectX::XMConvertToRadians(transform->rotation.z)
     );
-    model = DirectX::XMMatrixMultiply(model, rotation);
+    result = DirectX::XMMatrixMultiply(result, rotation);
 
     //
     // NOTE: Translate
@@ -49,48 +53,43 @@ ApplyScaleRotationTranslation(Transform* transform, ModelViewProjectionData* mod
         transform->position.y, 
         transform->position.z
     );
-    model = DirectX::XMMatrixMultiply(model, translation);
+    result = DirectX::XMMatrixMultiply(result, translation);
 
-    DirectX::XMStoreFloat4x4(&modelViewProjectionData->model, DirectX::XMMatrixTranspose(model));
+    return DirectX::XMMatrixTranspose(result);
 }
 
-internal_link void
-ApplyView(ModelViewProjectionData* modelViewProjectionData, Camera* camera = 0)
+internal_link DirectX::XMMATRIX
+CalculateView(DirectX::XMFLOAT3 xmPosition, DirectX::XMFLOAT3 xmFront, DirectX::XMFLOAT3 xmUp)
 {
-    DirectX::XMMATRIX view = DirectX::XMMatrixIdentity();
+    DirectX::FXMVECTOR position = DirectX::XMLoadFloat3(&xmPosition);
+    DirectX::FXMVECTOR front = DirectX::XMLoadFloat3(&xmFront);
+    DirectX::FXMVECTOR up = DirectX::XMLoadFloat3(&xmUp);
+    DirectX::FXMVECTOR focalPoint = DirectX::XMVectorAdd(position, front);
+    DirectX::XMMATRIX result = DirectX::XMMatrixLookAtRH(position, focalPoint, up);
     
-    if (camera)
-    {
-        DirectX::FXMVECTOR position = DirectX::XMLoadFloat3(&camera->position);
-        DirectX::FXMVECTOR front = DirectX::XMLoadFloat3(&camera->front);
-        DirectX::FXMVECTOR up = DirectX::XMLoadFloat3(&camera->up);
-        DirectX::FXMVECTOR focalPoint = DirectX::XMVectorAdd(position, front);
-        view = DirectX::XMMatrixLookAtRH(position, focalPoint, up);
-    }
-
-    DirectX::XMStoreFloat4x4(&modelViewProjectionData->view, DirectX::XMMatrixTranspose(view)); 
+    return DirectX::XMMatrixTranspose(result);
 }
 
-internal_link void
-OrthographicProjection(ModelViewProjectionData* modelViewProjectionData, unsigned int viewWidth, unsigned int viewHeight)
+internal_link DirectX::XMMATRIX
+OrthographicProjection(unsigned int viewWidth, unsigned int viewHeight)
 {
     float nearPlane = 0.01f;
     float farPlane = 100.f;
 
-    DirectX::XMMATRIX projection = DirectX::XMMatrixOrthographicRH((float)viewWidth, (float)viewHeight, nearPlane, farPlane);
-    DirectX::XMStoreFloat4x4(&modelViewProjectionData->projection, DirectX::XMMatrixTranspose(projection));
+    DirectX::XMMATRIX result = DirectX::XMMatrixOrthographicRH((float)viewWidth, (float)viewHeight, nearPlane, farPlane);
+    return DirectX::XMMatrixTranspose(result);
 }
 
-internal_link void
-PerspectiveProjection(ModelViewProjectionData* modelViewProjectionData, unsigned int viewWidth, unsigned int viewHeight)
+internal_link DirectX::XMMATRIX
+PerspectiveProjection(unsigned int viewWidth, unsigned int viewHeight)
 {
     float fov = DirectX::XMConvertToRadians(65.f);
     float aspectRatio = (float)viewWidth / (float)viewHeight;
     float nearPlane = 0.01f;
     float farPlane = 100.f;
 
-    DirectX::XMMATRIX projection = DirectX::XMMatrixPerspectiveFovRH(fov, aspectRatio, nearPlane, farPlane);
-    DirectX::XMStoreFloat4x4(&modelViewProjectionData->projection, DirectX::XMMatrixTranspose(projection));
+    DirectX::XMMATRIX result = DirectX::XMMatrixPerspectiveFovRH(fov, aspectRatio, nearPlane, farPlane);
+    return DirectX::XMMatrixTranspose(result);
 }
 
 internal_link void

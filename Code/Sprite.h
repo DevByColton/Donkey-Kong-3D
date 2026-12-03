@@ -4,6 +4,7 @@
 struct Sprite
 {
     RenderData renderData = {};
+    ModelViewProjectionData mvpData = {};
     Texture2D texture = {};
     Transform transform = {};
 };
@@ -59,12 +60,13 @@ CreateSprite(ID3D11Device* device, Shaders* shaders)
 }
 
 internal_link void
-UpdateRenderSprite(Sprite* sprite, D3DResource* d3dResource)
+UpdateRenderSprite(Sprite* sprite, Camera* camera, D3DResource* d3dResource)
 {
-	ApplyScaleRotationTranslation(&sprite->transform, &sprite->renderData.modelViewProjectionData);
-	ApplyView(&sprite->renderData.modelViewProjectionData);
-	OrthographicProjection(&sprite->renderData.modelViewProjectionData, d3dResource->backBufferDescription.Width, d3dResource->backBufferDescription.Height);
-	D3DRender(d3dResource->context, &sprite->renderData, &sprite->texture);
+	DirectX::FXMMATRIX model = CacluateModel(&sprite->transform);
+	DirectX::XMMATRIX modelView = DirectX::XMMatrixMultiply(DirectX::XMMatrixIdentity(), model);
+	DirectX::XMMATRIX mvp = DirectX::XMMatrixMultiply(camera->orthographicProjection, modelView);
+	DirectX::XMStoreFloat4x4(&sprite->mvpData.mvp, mvp);
+	D3DRender(d3dResource->context, &sprite->renderData, &sprite->mvpData, &sprite->texture);
 }
 
 #endif // SPRITE_H

@@ -18,6 +18,7 @@ struct MeshData
     unsigned short* indices = {0};
 
     RenderData renderData = {};
+    ModelViewProjectionNormalData mvpData = {};
 };
 
 struct Meshs
@@ -332,8 +333,8 @@ CreateMeshFromWavefrontFile(ID3D11Device* device, const char* objFileName)
 	
 	ParseMeshFromWavefrontFile(device, &mesh, objFileName);
 	CreateVertexBuffer(device, mesh.vertices, sizeof(Vertex), mesh.vertexCount, &mesh.renderData);
-	CreateIndexBuffer(device,  mesh.indices, mesh.indexCount, &mesh.renderData);
-	CreateConstantBuffer(device, &mesh.renderData.modelViewProjectionBuffer, sizeof(ModelViewProjectionData));
+	CreateIndexBuffer(device, mesh.indices, mesh.indexCount, &mesh.renderData);
+	CreateConstantBuffer(device, &mesh.renderData.modelViewProjectionBuffer, sizeof(ModelViewProjectionNormalData));
 
 	mesh.renderData.stride = sizeof(Vertex);
 	mesh.renderData.offset = 0;
@@ -360,22 +361,18 @@ LoadAllMeshs(ID3D11Device* device, Shaders* shaders)
 }
 
 internal_link void
-UpdateVertexShaderData(MeshData* mesh)
-{
-	DirectX::FXMMATRIX model = DirectX::XMLoadFloat4x4(&mesh->renderData.modelViewProjectionData.model);
-	DirectX::XMMATRIX inverseModel = DirectX::XMMatrixInverse(0, model);
-	DirectX::XMMATRIX normalModel = DirectX::XMMatrixTranspose(inverseModel);
-	DirectX::XMStoreFloat4x4(&mesh->renderData.modelViewProjectionData.normalModel, normalModel);
-}
-
-internal_link void
 UpdateRenderMesh(Mesh* mesh, Camera* camera, D3DResource* d3dResource)
 {
-	ApplyScaleRotationTranslation(&mesh->transform, &mesh->data->renderData.modelViewProjectionData);
-	ApplyView(&mesh->data->renderData.modelViewProjectionData, camera);
-	PerspectiveProjection(&mesh->data->renderData.modelViewProjectionData, d3dResource->backBufferDescription.Width, d3dResource->backBufferDescription.Height);
-	UpdateVertexShaderData(mesh->data);
-	D3DRender(d3dResource->context, &mesh->data->renderData);
+	DirectX::XMMATRIX model = CacluateModel(&mesh->transform);
+	DirectX::XMMATRIX modelView = DirectX::XMMatrixMultiply(camera->view, model);
+	DirectX::XMMATRIX mvp = DirectX::XMMatrixMultiply(camera->perspectiveProjection, modelView);
+	DirectX::XMMATRIX normalModel = DirectX::XMMatrixTranspose(DirectX::XMMatrixInverse(0, model));
+	
+	DirectX::XMStoreFloat4x4(&mesh->data->mvpData.mvp, mvp);
+	DirectX::XMStoreFloat4x4(&mesh->data->mvpData.model, model);
+	DirectX::XMStoreFloat4x4(&mesh->data->mvpData.normalModel, normalModel);
+
+	D3DRender(d3dResource->context, &mesh->data->renderData, &mesh->data->mvpData);
 }
 
 #endif // MESH_H

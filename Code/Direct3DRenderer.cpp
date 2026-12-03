@@ -243,50 +243,58 @@ D3DReleaseBackBuffer(D3DResource* d3dResource)
 	d3dResource->depthStencil->Release();
 }
 
-inline void
-ResizeBackBuffer(D3DResource* d3dResource, unsigned int width, unsigned int height)
+internal_link void
+ResizeBackBuffer(D3DResource* d3dResource)
 {
 	D3DReleaseBackBuffer(d3dResource);
 
-	HRESULT result = d3dResource->dxgiSwapChain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0);
+	HRESULT result = d3dResource->dxgiSwapChain->ResizeBuffers(
+		0, 
+		d3dResource->desiredBufferWidth, 
+		d3dResource->desiredBufferHeight, 
+		DXGI_FORMAT_UNKNOWN,
+		0
+	);
 	ASSERT_OK(result, "Unable to resize back buffer\n");
 
 	result = D3DConfigureBackBuffer(d3dResource);
 	ASSERT_OK(result, "Unable to configure back buffer");
 
-	d3dResource->isWindowResizing = false;
-	OutputDebugStringA("Window was resized \n");
+	d3dResource->bufferNeedsResize = false;
+	d3dResource->desiredBufferWidth = 0;
+	d3dResource->desiredBufferHeight = 0;
+	OutputDebugStringA("Finished ResizeBackBuffer \n");
 }
 
-inline void
+internal_link void
 D3DGoExclusiveFullscreen(D3DResource* d3dResource)
 {
 	BOOL isFullscreen;
 	d3dResource->dxgiSwapChain->GetFullscreenState(&isFullscreen, 0);
 	
-	if (!isFullscreen && !d3dResource->isWindowResizing)
+	if (!isFullscreen && !d3dResource->bufferNeedsResize)
 	{
-		d3dResource->isWindowResizing = true;
+		d3dResource->bufferNeedsResize = true;
 		HRESULT result = d3dResource->dxgiSwapChain->SetFullscreenState(TRUE, NULL);
 		ASSERT_OK(result, "Unable to SetFullscreenState to TRUE on dxgiSwapChain");
 
-		ResizeBackBuffer(d3dResource, 0, 0);
+		ResizeBackBuffer(d3dResource);
 	}
 }
 
-inline void
+internal_link void
 D3DGoWindowed(D3DResource* d3dResource)
 {
 	BOOL isFullscreen;
 	d3dResource->dxgiSwapChain->GetFullscreenState(&isFullscreen, 0);
 
-	if (isFullscreen && !d3dResource->isWindowResizing)
+	if (isFullscreen && !d3dResource->bufferNeedsResize)
 	{
-		d3dResource->isWindowResizing = true;
+		d3dResource->bufferNeedsResize = true;
 		HRESULT result = d3dResource->dxgiSwapChain->SetFullscreenState(FALSE, NULL);
 		ASSERT_OK(result, "Unable to SetFullscreenState to FALSE on dxgiSwapChain");
 
-		ResizeBackBuffer(d3dResource, 0, 0);
+		ResizeBackBuffer(d3dResource);
 	}
 }
 
@@ -304,7 +312,7 @@ D3DClearRenderTarget(D3DResource* d3dResource, Vector4 color)
 }
 
 internal_link void
-D3DRender(ID3D11DeviceContext* context, RenderData* renderData, Texture2D* texture = 0)
+D3DRender(ID3D11DeviceContext* context, RenderData* renderData, void* modelViewProjectionData, Texture2D* texture = 0)
 {
 	//
 	// NOTE: Input-Assembler (IA) stage
@@ -318,7 +326,7 @@ D3DRender(ID3D11DeviceContext* context, RenderData* renderData, Texture2D* textu
     // NOTE: Vertex shader stage
     //
     context->VSSetShader(renderData->vertexShader, 0, 0);
-    context->UpdateSubresource(renderData->modelViewProjectionBuffer, 0, 0, &renderData->modelViewProjectionData, 0, 0);
+    context->UpdateSubresource(renderData->modelViewProjectionBuffer, 0, 0, modelViewProjectionData, 0, 0);
     context->VSSetConstantBuffers(0, 1, &renderData->modelViewProjectionBuffer);
 
     //
@@ -362,7 +370,7 @@ D3DReleaseAllResources(D3DResource* d3dResource)
 	d3dResource->dxgiSwapChain->Release();
 }
 
-inline void
+internal_link void
 CreateVertexBuffer(ID3D11Device* device, void* verticies, unsigned int vertexSize, unsigned int vertexCount, RenderData* renderData)
 {
 	CD3D11_BUFFER_DESC vertexBufferDescription(vertexSize * vertexCount, D3D11_BIND_VERTEX_BUFFER);
@@ -377,7 +385,7 @@ CreateVertexBuffer(ID3D11Device* device, void* verticies, unsigned int vertexSiz
 	ASSERT_OK(result, "Unable to create vertex buffer");
 }
 
-inline void
+internal_link void
 CreateIndexBuffer(ID3D11Device* device, unsigned short indices[], unsigned int indexCount, RenderData* renderData)
 {
 	renderData->indexCount = indexCount;
@@ -394,7 +402,7 @@ CreateIndexBuffer(ID3D11Device* device, unsigned short indices[], unsigned int i
     ASSERT_OK(result, "Unable to create index buffer");
 }
 
-inline void
+internal_link void
 CreateConstantBuffer(ID3D11Device* device, ID3D11Buffer** constantBuffer, UINT size)
 {
 	CD3D11_BUFFER_DESC constantBufferDescription(size, D3D11_BIND_CONSTANT_BUFFER);
@@ -402,7 +410,7 @@ CreateConstantBuffer(ID3D11Device* device, ID3D11Buffer** constantBuffer, UINT s
 	ASSERT_OK(result, "Unable to create constant buffer");
 }
 
-inline void
+internal_link void
 CreateVertexShaderFromFile(ID3D11Device* device, VertexShader* vertexShader, const char* vertexShaderFilename,
 						   D3D11_INPUT_ELEMENT_DESC inputAssemblerDescription[], unsigned int inputAssemblerDescriptionCount)
 {
@@ -436,7 +444,29 @@ CreateVertexShaderFromFile(ID3D11Device* device, VertexShader* vertexShader, con
 	}
 }
 
-inline void
+internal_link void
+CreateGeometryShader(ID3D11Device* device, ID3D11GeometryShader** geometryShader, const char* fileName)
+{
+	assert(fileName);
+
+	size_t destSize = 4096;
+	size_t bytesRead = 0;
+	FILE* shaderFile = {0};
+
+	errno_t openFileResult = fopen_s(&shaderFile, fileName, "rb");
+	assert(openFileResult == 0);
+
+	BYTE* bytes = (BYTE*)malloc(destSize * sizeof(BYTE));
+	bytesRead = fread_s(bytes, destSize, 1, destSize, shaderFile);
+
+	HRESULT result = device->CreateGeometryShader(bytes, bytesRead, 0, geometryShader);
+	ASSERT_OK(result, "Unable to create geometry shader");
+	
+	free(bytes);
+	fclose(shaderFile);
+}
+
+internal_link void
 CreatePixelShaderFromFile(ID3D11Device* device, ID3D11PixelShader** pixelShader, const char* pixelShaderFilename)
 {
 	assert(pixelShaderFilename);
@@ -474,6 +504,19 @@ LoadAllShaders(ID3D11Device* device, Shaders* shaders)
 		ARRAYSIZE(baseVertexShaderIADesc)
 	);
 
+	D3D11_INPUT_ELEMENT_DESC normalVertexShaderIADesc[] =
+	{
+	    { "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+	    { "NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 12, D3D11_INPUT_PER_VERTEX_DATA, 0 }
+	};
+	CreateVertexShaderFromFile(
+		device, 
+		&shaders->normalVertexShader,
+		"NormalVertexShader.cso",
+		normalVertexShaderIADesc, 
+		ARRAYSIZE(normalVertexShaderIADesc)
+	);
+
 	D3D11_INPUT_ELEMENT_DESC textureVertexShaderIADesc[] =
 	{
 	    { "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 },
@@ -504,7 +547,10 @@ LoadAllShaders(ID3D11Device* device, Shaders* shaders)
 		ARRAYSIZE(lightingVertexShaderIADesc)
 	);
 
+	CreateGeometryShader(device, &shaders->normalGeometryShader, "NormalGeometryShader.cso");
+
 	CreatePixelShaderFromFile(device, &shaders->basePixelShader, "BasePixelShader.cso");
+	CreatePixelShaderFromFile(device, &shaders->singleColorPixelShader, "SingleColorPixelShader.cso");
 	CreatePixelShaderFromFile(device, &shaders->lightingPixelShader, "LightingPixelShader.cso");
 	CreatePixelShaderFromFile(device, &shaders->baseTexturePixelShader, "BaseTexturePixelShader.cso");
 }

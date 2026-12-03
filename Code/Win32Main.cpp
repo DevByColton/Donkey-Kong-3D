@@ -27,14 +27,13 @@ Win32ProcessPendingMessages(HWND window, D3DResource* d3dResource, GameMouseInpu
 			// When the window is resized
 			case WM_APP_SIZE:
 			{
-				if (!d3dResource->isWindowResizing && gameState->isRunning)
+				if (!d3dResource->bufferNeedsResize && gameState->isRunning)
 				{
-					OutputDebugStringA("IN WM_APP_SIZE\n");
-					d3dResource->isWindowResizing = true;
 					unsigned int width = LOWORD(message.lParam);
 					unsigned int height = HIWORD(message.lParam);
-					ResizeBackBuffer(d3dResource, width, height);
-					OutputDebugStringA("DONE WM_APP_SIZE\n\n");
+					d3dResource->desiredBufferWidth = width;
+					d3dResource->desiredBufferHeight = height;
+					d3dResource->bufferNeedsResize = true;
 				}
 			} break;
 
@@ -616,13 +615,11 @@ WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine, int showC
 				{&meshs.torus, {DirectX::XMFLOAT3(-10.2f, -3.4f, -2.f), DirectX::XMFLOAT3(30.f, 40.f, 0.f), DirectX::XMFLOAT3(1.f, 1.f, 1.f)}}
 			};
 
-			Camera camera = {};
-			camera.yaw = -90.f;
-			camera.pitch = 0.f;
-			camera.position = DirectX::XMFLOAT3(0.f, 0.f, 6.f);
-			camera.front = DirectX::XMFLOAT3(0.f, 0.f, -1.f);
-			camera.up = DirectX::XMFLOAT3(0.f, 1.f, 0.f);
-
+			ID3D11Buffer* singleColorDataBuffer = {0};
+			SingleColorData normalGeometryColorData = {};
+			normalGeometryColorData.color = DirectX::XMFLOAT4(1.f, 0.f, 0.5f, 1.f);
+			CreateConstantBuffer(d3dResource.device, &singleColorDataBuffer, sizeof(SingleColorData));
+			
 			Vector4 backBufferColor = Vector4{0.04f, 0.008f, 0.1f, 1.f};
 			D3DClearRenderTarget(&d3dResource, backBufferColor);
 
@@ -632,6 +629,16 @@ WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine, int showC
 			QueryPerformanceFrequency(&frequency);
 			QueryPerformanceCounter(&perviousFrameTime);
 
+			Camera camera = {};
+			camera.yaw = -90.f;
+			camera.pitch = 0.f;
+			camera.position = DirectX::XMFLOAT3(0.f, 0.f, 6.f);
+			camera.front = DirectX::XMFLOAT3(0.f, 0.f, -1.f);
+			camera.up = DirectX::XMFLOAT3(0.f, 1.f, 0.f);
+			camera.view = CalculateView(camera.position, camera.front, camera.up);
+			camera.orthographicProjection = OrthographicProjection(d3dResource.backBufferDescription.Width, d3dResource.backBufferDescription.Height);
+			camera.perspectiveProjection = PerspectiveProjection(d3dResource.backBufferDescription.Width, d3dResource.backBufferDescription.Height);
+
 			GameState gameState = {};
 			gameState.isRunning = true;
 			while (gameState.isRunning)
@@ -640,6 +647,14 @@ WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine, int showC
 				gameState.deltaTime = ((float)(currentFrameTime.QuadPart - perviousFrameTime.QuadPart) / (float)frequency.QuadPart);
 				gameState.totalTime += gameState.deltaTime;
 				perviousFrameTime = currentFrameTime;
+
+				//
+				// NOTE: Check if buffer needs resize
+				//
+				if (d3dResource.bufferNeedsResize)
+				{
+					ResizeBackBuffer(&d3dResource);
+				}
 
 				//
 				// NOTE: Windows message and input processing
@@ -731,6 +746,9 @@ WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine, int showC
 				}
 
 				HandleCameraMovement(&gameState, &previousInput, &newInput, &camera, 5.f, 30.f, 100.f);
+				camera.view = CalculateView(camera.position, camera.front, camera.up);
+				camera.orthographicProjection = OrthographicProjection(d3dResource.backBufferDescription.Width, d3dResource.backBufferDescription.Height);
+				camera.perspectiveProjection = PerspectiveProjection(d3dResource.backBufferDescription.Width, d3dResource.backBufferDescription.Height);
 
 				//
 				// NOTE: Update and render
@@ -759,10 +777,30 @@ WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine, int showC
 				}
 
 				//
+				// NOTE: Debug normals
+				//
+				d3dResource.context->GSSetShader(shaders.normalGeometryShader, nullptr, 0);
+
+				for (unsigned int crateIndex = 0; crateIndex < ARRAYSIZE(crates); ++crateIndex)
+				{
+					Mesh* crate = crates + crateIndex;
+					// TODO: make one big pool of VertexNormals?
+					// todo: transform noramls and positions to clip space
+				}
+
+				for (unsigned int torusIndex = 0; torusIndex < ARRAYSIZE(tori); ++torusIndex)
+				{
+					Mesh* torus = tori + torusIndex;
+					// todo: transform noramls and positions to clip space
+				}
+
+				d3dResource.context->GSSetShader(0, nullptr, 0);
+
+				//
 				// NOTE: Unculled
 				//
 				D3DSetCullNone(&d3dResource);
-				UpdateRenderSprite(&sprite, &d3dResource);
+				UpdateRenderSprite(&sprite, &camera, &d3dResource);
 
 				//
 				// NOTE: Note present the buffer

@@ -1,8 +1,7 @@
 cbuffer ModelViewProjectionData : register(b0)
 {
+    matrix mvp;
     matrix model;
-    matrix view;
-    matrix projection;
     matrix normalModel;
 };
 
@@ -28,9 +27,7 @@ struct VertexShaderOutput
 VertexShaderOutput main(VertexShaderInput input)
 {
     float4 position = float4(input.position, 1.f);
-    position = mul(position, model);
-    position = mul(position, view);
-    position = mul(position, projection);
+    position = mul(position, mvp);
     
     VertexShaderOutput output;
     output.position = position;
