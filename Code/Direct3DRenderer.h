@@ -13,7 +13,16 @@ struct ModelViewProjectionNormalData
     DirectX::XMFLOAT4X4 model = {};
     DirectX::XMFLOAT4X4 normalModel = {};
 };
-static_assert((sizeof(ModelViewProjectionNormalData) % 16) == 0, "ModelViewProjectionData size must be 16-byte aligned");
+static_assert((sizeof(ModelViewProjectionNormalData) % 16) == 0, "ModelViewProjectionNormalData size must be 16-byte aligned");
+
+struct ModelViewNormalData
+{
+    DirectX::XMFLOAT4X4 model = {};
+    DirectX::XMFLOAT4X4 view = {};
+    DirectX::XMFLOAT4X4 projection = {};
+    DirectX::XMFLOAT4X4 normalModelView = {};
+};
+static_assert((sizeof(ModelViewNormalData) % 16) == 0, "ModelViewNormalData size must be 16-byte aligned");
 
 struct SingleColorData
 {
@@ -114,9 +123,9 @@ struct SpriteVertex
 struct Vertex
 {
     DirectX::XMFLOAT3 position = {};
-    DirectX::XMFLOAT3 color = {};
-    DirectX::XMFLOAT2 texCoord = {};
     DirectX::XMFLOAT3 normal = {};
+    DirectX::XMFLOAT2 texCoord = {};
+    DirectX::XMFLOAT3 color = {};
     float roughness = {};
 };
 

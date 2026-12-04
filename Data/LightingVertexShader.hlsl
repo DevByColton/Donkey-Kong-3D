@@ -8,18 +8,18 @@ cbuffer ModelViewProjectionData : register(b0)
 struct VertexShaderInput
 {
     float3 position : POSITION;
-    float3 color : COLOR;
-    float2 texCoord : TEXCOORD;
     float3 normal : NORMAL;
+    float2 texCoord : TEXCOORD;
+    float3 color : COLOR;
     float roughness : ROUGHNESS;
 };
 
 struct VertexShaderOutput
 {
     float4 position : SV_POSITION;
-    float4 color : COLOR;
-    float2 texCoord : TEXCOORD;
     float3 normal : NORMAL;
+    float2 texCoord : TEXCOORD;
+    float4 color : COLOR;
     float3 worldPosition : WORLDPOS;
     float roughness : ROUGHNESS;
 };

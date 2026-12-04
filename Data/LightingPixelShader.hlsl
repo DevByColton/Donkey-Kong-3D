@@ -46,9 +46,9 @@ cbuffer LightData : register(b0)
 struct PixelShaderInput
 {
     float4 position : SV_POSITION;
-    float4 color : COLOR;
-    float2 texCoord : TEXCOORD;
     float3 normal : NORMAL;
+    float2 texCoord : TEXCOORD;
+    float4 color : COLOR;
     float3 worldPosition : WORLDPOS;
     float roughness : ROUGHNESS;
 };

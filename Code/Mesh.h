@@ -288,27 +288,27 @@ ParseMeshFromWavefrontFile(ID3D11Device* device, MeshData* mesh, const char* obj
 			mesh->vertices[mesh->vertexCount++] =
 			{
 				vertexColors[v1].position, 
-				currentMaterial->diffuse, 
-				texCoords[t1], 
 				normals[n1],
+				texCoords[t1], 
+				currentMaterial->diffuse, 
 				currentMaterial->roughness
 			};
 
 			mesh->vertices[mesh->vertexCount++] =
 			{
 				vertexColors[v2].position, 
-				currentMaterial->diffuse, 
-				texCoords[t2], 
 				normals[n2],
+				texCoords[t2], 
+				currentMaterial->diffuse, 
 				currentMaterial->roughness
 			};
 
 			mesh->vertices[mesh->vertexCount++] = 
 			{
 				vertexColors[v3].position, 
-				currentMaterial->diffuse, 
-				texCoords[t3], 
 				normals[n3],
+				texCoords[t3], 
+				currentMaterial->diffuse, 
 				currentMaterial->roughness
 			};				
 		}
@@ -373,6 +373,50 @@ UpdateRenderMesh(Mesh* mesh, Camera* camera, D3DResource* d3dResource)
 	DirectX::XMStoreFloat4x4(&mesh->data->mvpData.normalModel, normalModel);
 
 	D3DRender(d3dResource->context, &mesh->data->renderData, &mesh->data->mvpData);
+}
+
+internal_link void
+DrawNormals(Mesh* mesh, Camera* camera, D3DResource* d3dResource, Shaders* shaders, ID3D11Buffer* modelViewNormalDataBuffer)
+{
+	DirectX::XMMATRIX model = CacluateModel(&mesh->transform);
+	DirectX::XMMATRIX modelView = DirectX::XMMatrixMultiply(camera->view, model);
+	DirectX::XMMATRIX normalModelView = DirectX::XMMatrixTranspose(DirectX::XMMatrixInverse(0, modelView));
+	
+	ModelViewNormalData modelViewNormalData = {};
+	DirectX::XMStoreFloat4x4(&modelViewNormalData.model, model);
+	DirectX::XMStoreFloat4x4(&modelViewNormalData.view, camera->view);
+	DirectX::XMStoreFloat4x4(&modelViewNormalData.projection, camera->perspectiveProjection);
+	DirectX::XMStoreFloat4x4(&modelViewNormalData.normalModelView, normalModelView);
+	
+	RenderData renderData = mesh->data->renderData;
+	renderData.inputLayout = shaders->normalVertexShader.inputLayout;
+	renderData.vertexShader = shaders->normalVertexShader.shader;
+	renderData.pixelShader = shaders->singleColorPixelShader;
+
+	//
+	// NOTE: Input-Assembler (IA) stage
+	//
+    d3dResource->context->IASetVertexBuffers(0, 1, &renderData.vertexBuffer, &renderData.stride, &renderData.offset);
+    d3dResource->context->IASetIndexBuffer(renderData.indexBuffer, DXGI_FORMAT_R16_UINT, 0);
+    d3dResource->context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    d3dResource->context->IASetInputLayout(renderData.inputLayout);
+
+    //
+    // NOTE: Vertex shader stage
+    //
+    d3dResource->context->VSSetShader(renderData.vertexShader, 0, 0);
+    d3dResource->context->UpdateSubresource(modelViewNormalDataBuffer, 0, 0, &modelViewNormalData, 0, 0);
+    d3dResource->context->VSSetConstantBuffers(0, 1, &modelViewNormalDataBuffer);
+
+    //
+    // NOTE: Pixel shader stage
+    //
+    d3dResource->context->PSSetShader(renderData.pixelShader, 0, 0);
+
+    //
+    // NOTE: Do the actual draw
+    //
+    d3dResource->context->DrawIndexed(renderData.indexCount, 0, 0);
 }
 
 #endif // MESH_H

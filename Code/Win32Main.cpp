@@ -616,9 +616,11 @@ WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine, int showC
 			};
 
 			ID3D11Buffer* singleColorDataBuffer = {0};
+			ID3D11Buffer* modelViewNormalDataBuffer = {0};
 			SingleColorData normalGeometryColorData = {};
 			normalGeometryColorData.color = DirectX::XMFLOAT4(1.f, 0.f, 0.5f, 1.f);
 			CreateConstantBuffer(d3dResource.device, &singleColorDataBuffer, sizeof(SingleColorData));
+			CreateConstantBuffer(d3dResource.device, &modelViewNormalDataBuffer, sizeof(ModelViewNormalData));
 			
 			Vector4 backBufferColor = Vector4{0.04f, 0.008f, 0.1f, 1.f};
 			D3DClearRenderTarget(&d3dResource, backBufferColor);
@@ -780,18 +782,19 @@ WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine, int showC
 				// NOTE: Debug normals
 				//
 				d3dResource.context->GSSetShader(shaders.normalGeometryShader, nullptr, 0);
+				d3dResource.context->UpdateSubresource(singleColorDataBuffer, 0, 0, &normalGeometryColorData, 0, 0);
+				d3dResource.context->PSSetConstantBuffers(0, 1, &singleColorDataBuffer);
 
 				for (unsigned int crateIndex = 0; crateIndex < ARRAYSIZE(crates); ++crateIndex)
 				{
 					Mesh* crate = crates + crateIndex;
-					// TODO: make one big pool of VertexNormals?
-					// todo: transform noramls and positions to clip space
+					DrawNormals(crate, &camera, &d3dResource, &shaders, modelViewNormalDataBuffer);
 				}
 
 				for (unsigned int torusIndex = 0; torusIndex < ARRAYSIZE(tori); ++torusIndex)
 				{
 					Mesh* torus = tori + torusIndex;
-					// todo: transform noramls and positions to clip space
+					DrawNormals(torus, &camera, &d3dResource, &shaders, modelViewNormalDataBuffer);
 				}
 
 				d3dResource.context->GSSetShader(0, nullptr, 0);
